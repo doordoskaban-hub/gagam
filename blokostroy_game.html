@@ -1,0 +1,112 @@
+<!doctype html>
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Блокострой</title>
+<style>
+:root{--bg:#171a1f;--panel:#252b33;--line:#454e59;--accent:#f59b20;--txt:#f2f3f4}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--txt);font:15px system-ui,Arial;touch-action:pan-y}
+header{padding:12px 14px;background:#222831;display:flex;align-items:center;justify-content:space-between;font-weight:800;font-size:19px}
+header small{font-size:11px;color:#b8c1cb;font-weight:500}
+nav{display:flex;gap:7px;padding:9px;background:#20252c;position:sticky;top:0;z-index:3;overflow-x:auto}
+button,input{font:inherit}button{background:#363f49;color:white;border:1px solid #626d79;border-radius:8px;padding:9px 12px;white-space:nowrap}
+button.active{background:var(--accent);color:#241a0b;border-color:#ffc15a;font-weight:800}
+main{max-width:900px;margin:auto;padding:10px}.panel{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:11px;margin-bottom:10px}
+h3{margin:0 0 8px;color:#ffc15a;font-size:15px}.hint{font-size:12px;line-height:1.45;color:#bac3cd}
+.row{display:flex;gap:7px;align-items:center;flex-wrap:wrap;margin:8px 0}
+#worldWrap{width:100%;overflow:auto;background:#101317;border:2px solid #59636f;border-radius:8px;max-height:58vh;touch-action:pan-x pan-y}
+#world{display:block;image-rendering:pixelated;touch-action:pan-x pan-y}
+#inventory{display:flex;gap:8px;flex-wrap:wrap}
+.block{display:flex;align-items:center;gap:7px;padding:6px;background:#303842;border:1px solid #66717d;border-radius:8px;max-width:100%}
+.block.selected{outline:2px solid #ffc15a}
+.block canvas{width:42px;height:42px;image-rendering:pixelated;background:#111;flex:none}
+.block span{font-size:12px;max-width:110px;overflow-wrap:anywhere}
+#editor{display:block;width:min(100%,340px);height:auto;image-rendering:pixelated;background:#101317;border:2px solid #788492;border-radius:5px;margin:10px auto;touch-action:none}
+.colors{display:grid;grid-template-columns:repeat(10,1fr);gap:5px}
+.swatch{height:29px;padding:0;border:2px solid #68727d;border-radius:5px;min-width:0}
+.swatch.chosen{outline:3px solid white;outline-offset:1px}
+input{background:#171c22;color:white;border:1px solid #66717d;border-radius:8px;padding:9px;min-width:0;flex:1}
+#status{color:#b8c1cb;font-size:11px}
+</style></head><body>
+<header><div>🧱 БЛОКОСТРОЙ <small>мир из твоих блоков</small></div><span id="status">Готово</span></header>
+<nav><button id="tabBuild" class="active">Строить</button><button id="tabDraw">Рисовать блок</button><button id="btnSave">Сохранить</button></nav>
+<main>
+<section id="buildPage">
+<div class="panel"><h3>Твой мир</h3><div class="hint">Выбери блок и нажимай на клетки. Можно строить дома, стены и целые сооружения. Персонажа нет — только строительство.</div>
+<div class="row"><button id="eraseBtn">Ластик: выкл.</button><button id="newBtn">Новый мир</button><button id="clearBtn">Очистить всё</button></div>
+<div id="worldWrap"><canvas id="world"></canvas></div>
+<div class="hint" style="margin-top:7px">Подсказка: проведи пальцем по карте, чтобы ставить сразу несколько блоков.</div>
+</div>
+<div class="panel"><h3>Твои блоки</h3><div id="inventory"></div></div>
+</section>
+<section id="drawPage" style="display:none">
+<div class="panel"><h3>Редактор блока 17 × 17</h3><div class="hint">Каждый квадратик — один пиксель. Выбери цвет и рисуй пальцем. Готовый блок появится в списке строительства.</div>
+<canvas id="editor" width="340" height="340"></canvas>
+<div class="row"><button id="clearDrawing">Стереть рисунок</button><input id="blockName" maxlength="18" value="Мой блок" aria-label="Название блока"><button class="active" id="addBlock">Добавить блок</button></div>
+</div>
+<div class="panel"><h3>Палитра</h3><div id="palette" class="colors"></div></div>
+</section>
+</main>
+<script>
+const $=id=>document.getElementById(id);
+const N=17, CELL=32, COLS=30, ROWS=20;
+const original='data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAABEAAAARCAIAAAC0D9CtAAABCGlDQ1BJQ0MgUHJvZmlsZQAAeJxjYGA8wQAELAYMDLl5JUVB7k4KEZFRCuwPGBiBEAwSk4sLGHADoKpv1yBqL+viUYcLcKakFicD6Q9ArFIEtBxopAiQLZIOYWuA2EkQtg2IXV5SUAJkB4DYRSFBzkB2CpCtkY7ETkJiJxcUgdT3ANk2uTmlyQh3M/Ck5oUGA2kOIJZhKGYIYnBncAL5H6IkfxEDg8VXBgbmCQixpJkMDNtbGRgkbiHEVBYwMPC3MDBsO48QQ4RJQWJRIliIBYiZ0tIYGD4tZ2DgjWRgEL7AwMAVDQsIHG5TALvNnSEfCNMZchhSgSKeDHkMyQx6QJYRgwGDIYMZAKbWPz9HbOBQAAABW0lEQVR4nI2RzWpUQRCFv1Pdd4IkBkGDa5EsfIm7lhDcDJM7eTAV90Lmh4DPpmMi2l3lomdkRm6iZ3W6qOr+TrUu+nMgBVU07fvO+WUH3gJ9//Siq1Zj1/VvmZlPpsuT/2wfVseA7j4+T3VSzVPgciKH9j3JQYXI1UiOy3XZv1LkUFEAFnKFhVBYNe+qtWxupau5WnGy7t+//JtAPl08ux02APhYoMPzbHFqYUCI2WI8p9XDha3nX10OuMrqehPkMEceYmvMddm/BgdrGAqqWXIPmcuTQ0xqKsmdmFQjRdH9hzORtmA3T1bzO/5cMKbQLs671VFEND9dnja8USk8E+aKL1c/gzZvt8OGyA/NAHrbv+miBCa8PSSI3YZasVVE2c6M/M+eWrAwv7o5Wc83mKgyHkYHHIbl0+QGBHn2+dhwe2SgaTl8qwJMwfr6R1XWRX9uDfTR3DscB/sNTWmrxIDUrS8AAAAASUVORK5CYII=';
+const colors=['#302f22','#f79412','#e88b45','#c96a3d','#ffbd55','#a72e28','#ed4938','#f36e37','#ffca28','#683b4c','#9a4c3c','#bd6743','#e99a55','#ffd06a','#51432a','#667044','#9aa64a','#c6e84c','#ffff8b','#17645c','#148c69','#20bd7d','#82d85b','#c6e76b','#30383b','#354f4c','#5c7963','#a0b99a','#0c737b','#128e9c','#16c9ae','#8df0dc','#30365b','#4c548e','#5676bd','#489ce0','#94d6f7','#663d6d','#9454a3','#a986ed','#e9ad3d','#713d50','#a04b70','#d76e8a','#f08ca7','#a41463','#d21b56','#f0447a','#f58b88','#f4a98f','#f9c0a4'];
+let blocks=[{name:'Первый блок',data:original}], selected=0, erase=false;
+let map=Array(COLS*ROWS).fill(-1);
+const world=$('world'),ctx=world.getContext('2d');world.width=COLS*CELL;world.height=ROWS*CELL;ctx.imageSmoothingEnabled=false;
+function drawWorld(){
+ ctx.fillStyle='#20252b';ctx.fillRect(0,0,world.width,world.height);
+ for(let y=0;y<ROWS;y++)for(let x=0;x<COLS;x++){
+  const id=map[y*COLS+x],px=x*CELL,py=y*CELL;
+  if(id>=0&&blocks[id]){const im=images[id];if(im&&im.complete)ctx.drawImage(im,px,py,CELL,CELL);}
+  ctx.strokeStyle='#3a424c';ctx.lineWidth=1;ctx.strokeRect(px+.5,py+.5,CELL,CELL);
+ }
+}
+let images=[];
+function refreshImages(){images=blocks.map(b=>{let im=new Image();im.src=b.data;return im});images.forEach(im=>im.onload=drawWorld);drawWorld()}
+function renderInventory(){
+ const box=$('inventory');box.innerHTML='';
+ blocks.forEach((b,i)=>{
+  const item=document.createElement('button');item.className='block'+(i===selected?' selected':'');item.type='button';
+  const c=document.createElement('canvas');c.width=17;c.height=17;const cc=c.getContext('2d');cc.imageSmoothingEnabled=false;
+  const im=new Image();im.onload=()=>cc.drawImage(im,0,0,17,17);im.src=b.data;
+  const label=document.createElement('span');label.textContent=b.name;
+  item.append(c,label);item.onclick=()=>{selected=i;erase=false;$('eraseBtn').textContent='Ластик: выкл.';renderInventory();};
+  box.append(item);
+ });
+}
+function coords(e){const r=world.getBoundingClientRect();return {x:Math.floor((e.clientX-r.left)*world.width/r.width/CELL),y:Math.floor((e.clientY-r.top)*world.height/r.height/CELL)}}
+let drawing=false;
+function paintWorld(e){const p=coords(e);if(p.x<0||p.y<0||p.x>=COLS||p.y>=ROWS)return;map[p.y*COLS+p.x]=erase?-1:selected;drawWorld()}
+world.addEventListener('pointerdown',e=>{drawing=true;world.setPointerCapture(e.pointerId);paintWorld(e)});
+world.addEventListener('pointermove',e=>{if(drawing)paintWorld(e)});
+world.addEventListener('pointerup',()=>drawing=false);world.addEventListener('pointercancel',()=>drawing=false);
+
+const editor=$('editor'),ectx=editor.getContext('2d');ectx.imageSmoothingEnabled=false;
+let pixels=Array(N*N).fill(null),paintColor=colors[1];
+function drawEditor(){
+ ectx.clearRect(0,0,340,340);
+ for(let y=0;y<N;y++)for(let x=0;x<N;x++){
+  const c=pixels[y*N+x];if(c){ectx.fillStyle=c;ectx.fillRect(x*20,y*20,20,20);}
+  ectx.strokeStyle='#56606b';ectx.lineWidth=.7;ectx.strokeRect(x*20+.3,y*20+.3,19.4,19.4);
+ }
+}
+function paintEditor(e){const r=editor.getBoundingClientRect();const x=Math.floor((e.clientX-r.left)*N/r.width),y=Math.floor((e.clientY-r.top)*N/r.height);if(x<0||y<0||x>=N||y>=N)return;pixels[y*N+x]=paintColor;drawEditor()}
+let edown=false;
+editor.addEventListener('pointerdown',e=>{edown=true;editor.setPointerCapture(e.pointerId);paintEditor(e)});
+editor.addEventListener('pointermove',e=>{if(edown)paintEditor(e)});
+editor.addEventListener('pointerup',()=>edown=false);editor.addEventListener('pointercancel',()=>edown=false);
+const pal=$('palette');
+colors.forEach((c,i)=>{const b=document.createElement('button');b.className='swatch'+(i===1?' chosen':'');b.style.background=c;b.title=c;b.onclick=()=>{paintColor=c;document.querySelectorAll('.swatch').forEach(x=>x.classList.remove('chosen'));b.classList.add('chosen')};pal.append(b)});
+function blockData(){const c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d');pixels.forEach((v,i)=>{if(v){x.fillStyle=v;x.fillRect(i%N,Math.floor(i/N),1,1)}});return c.toDataURL('image/png')}
+$('addBlock').onclick=()=>{const name=$('blockName').value.trim()||'Блок '+(blocks.length+1);blocks.push({name,data:blockData()});selected=blocks.length-1;refreshImages();renderInventory();$('tabBuild').click();$('status').textContent='Новый блок добавлен'}; 
+$('clearDrawing').onclick=()=>{pixels=Array(N*N).fill(null);drawEditor()};
+$('eraseBtn').onclick=()=>{erase=!erase;$('eraseBtn').textContent='Ластик: '+(erase?'вкл.':'выкл.')};
+function save(){try{localStorage.setItem('blokostroy_v2',JSON.stringify({blocks,map}));$('status').textContent='Сохранено ✓'}catch(e){$('status').textContent='Ошибка сохранения'}}
+function load(){try{const v=JSON.parse(localStorage.getItem('blokostroy_v2'));if(v&&Array.isArray(v.blocks)&&v.blocks.length&&Array.isArray(v.map)&&v.map.length===COLS*ROWS){blocks=v.blocks;map=v.map}}catch(e){}}
+$('btnSave').onclick=save;
+$('newBtn').onclick=()=>{if(confirm('Создать новый пустой мир?')){map=Array(COLS*ROWS).fill(-1);drawWorld();$('status').textContent='Новый мир'}};
+$('clearBtn').onclick=()=>{if(confirm('Убрать все блоки с карты?')){map.fill(-1);drawWorld()}};
+$('tabBuild').onclick=()=>{$('buildPage').style.display='';$('drawPage').style.display='none';$('tabBuild').classList.add('active');$('tabDraw').classList.remove('active')};
+$('tabDraw').onclick=()=>{$('buildPage').style.display='none';$('drawPage').style.display='';$('tabDraw').classList.add('active');$('tabBuild').classList.remove('active')};
+load();refreshImages();renderInventory();drawEditor();
+</script></body></html>
